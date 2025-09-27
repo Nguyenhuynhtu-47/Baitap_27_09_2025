@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GraphQL CRUD Full</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { padding: 20px; }
+        .card { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1 class="mb-4">GraphQL CRUD Full Demo</h1>
+
+    <!-- Products -->
+    <div class="card">
+        <div class="card-body">
+            <h2>Products</h2>
+            <button class="btn btn-primary mb-2" onclick="loadAllProducts()">Load All Products (Price ↑)</button>
+            <select id="categorySelect" class="form-select d-inline-block w-auto"></select>
+            <button class="btn btn-secondary ms-2" onclick="loadProductsByCategory()">By Category</button>
+            <table class="table table-striped" id="productTable">
+                <thead><tr><th>ID</th><th>Title</th><th>Quantity</th><th>Price</th><th>User</th><th>Category</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <h4>Create Product</h4>
+            <form class="row g-2">
+                <div class="col"><input id="productTitle" placeholder="Title" class="form-control"></div>
+                <div class="col"><input id="productQuantity" placeholder="Quantity" type="number" class="form-control"></div>
+                <div class="col"><input id="productDescription" placeholder="Description" class="form-control"></div>
+                <div class="col"><input id="productPrice" placeholder="Price" type="number" step="0.01" class="form-control"></div>
+                <div class="col"><input id="productUserId" placeholder="User ID" type="number" class="form-control"></div>
+                <div class="col"><input id="productCategoryId" placeholder="Category ID" type="number" class="form-control"></div>
+                <div class="col-auto"><button type="button" class="btn btn-success" onclick="createProduct()">Create</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users -->
+    <div class="card">
+        <div class="card-body">
+            <h2>Users</h2>
+            <button class="btn btn-primary mb-2" onclick="loadAllUsers()">Load Users</button>
+            <table class="table table-striped" id="userTable">
+                <thead><tr><th>ID</th><th>Fullname</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <h4>Create User</h4>
+            <form class="row g-2">
+                <div class="col"><input id="userFullname" placeholder="Fullname" class="form-control"></div>
+                <div class="col"><input id="userEmail" placeholder="Email" class="form-control"></div>
+                <div class="col"><input id="userPassword" placeholder="Password" type="password" class="form-control"></div>
+                <div class="col"><input id="userPhone" placeholder="Phone" class="form-control"></div>
+                <div class="col-auto"><button type="button" class="btn btn-success" onclick="createUser()">Create</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Categories -->
+    <div class="card">
+        <div class="card-body">
+            <h2>Categories</h2>
+            <button class="btn btn-primary mb-2" onclick="loadAllCategories()">Load Categories</button>
+            <table class="table table-striped" id="categoryTable">
+                <thead><tr><th>ID</th><th>Name</th><th>Images</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <h4>Create Category</h4>
+            <form class="row g-2">
+                <div class="col"><input id="categoryName" placeholder="Name" class="form-control"></div>
+                <div class="col"><input id="categoryImages" placeholder="Images" class="form-control"></div>
+                <div class="col-auto"><button type="button" class="btn btn-success" onclick="createCategory()">Create</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const graphqlEndpoint = '/graphql';
+async function graphqlFetch(query) {
+    const res = await fetch(graphqlEndpoint, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query})
+    });
+    return res.json();
+}
+
+// ===== Products =====
+async function loadAllProducts() {
+    const q = `{ allProductsSortedByPrice { id title quantity price user { fullname } category { name } } }`;
+    const data = await graphqlFetch(q);
+    const tbody = document.querySelector("#productTable tbody"); tbody.innerHTML = '';
+    data.data.allProductsSortedByPrice.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.id}</td><td>${p.title}</td><td>${p.quantity}</td><td>${p.price}</td><td>${p.user?.fullname||''}</td><td>${p.category?.name||''}</td>
+        <td>
+            <button class="btn btn-warning btn-sm" onclick="updateProduct(${p.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})">Delete</button>
+        </td>`;
+        tbody.appendChild(tr);
+    });
+}
+async function createProduct() {
+    const title=document.getElementById("productTitle").value;
+    const quantity=document.getElementById("productQuantity").value;
+    const description=document.getElementById("productDescription").value;
+    const price=document.getElementById("productPrice").value;
+    const userId=document.getElementById("productUserId").value;
+    const categoryId=document.getElementById("productCategoryId").value;
+    const m=`mutation{ createProduct(title:"${title}",quantity:${quantity},description:"${description}",price:${price},userId:${userId},categoryId:${categoryId}){id title}}`;
+    await graphqlFetch(m); loadAllProducts();
+}
+async function updateProduct(id) {
+    const newTitle = prompt("New title:");
+    const m=`mutation{ updateProduct(id:${id},title:"${newTitle}"){id title}}`;
+    await graphqlFetch(m); loadAllProducts();
+}
+async function deleteProduct(id) {
+    const m=`mutation{ deleteProduct(id:${id}) }`; await graphqlFetch(m); loadAllProducts();
+}
+async function loadProductsByCategory() {
+    const id=document.getElementById("categorySelect").value;
+    const q=`{ productsByCategory(categoryId:${id}){id title quantity price user{fullname} category{name}}}`;
+    const data=await graphqlFetch(q);
+    const tbody=document.querySelector("#productTable tbody"); tbody.innerHTML='';
+    data.data.productsByCategory.forEach(p=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${p.id}</td><td>${p.title}</td><td>${p.quantity}</td><td>${p.price}</td><td>${p.user?.fullname||''}</td><td>${p.category?.name||''}</td>
+        <td><button class="btn btn-warning btn-sm" onclick="updateProduct(${p.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})">Delete</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+// ===== Users =====
+async function loadAllUsers() {
+    const q=`{ allUsers { id fullname email phone } }`;
+    const data=await graphqlFetch(q);
+    const tbody=document.querySelector("#userTable tbody"); tbody.innerHTML='';
+    data.data.allUsers.forEach(u=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${u.id}</td><td>${u.fullname}</td><td>${u.email}</td><td>${u.phone}</td>
+        <td><button class="btn btn-warning btn-sm" onclick="updateUser(${u.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">Delete</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+async function createUser(){
+    const f=document.getElementById("userFullname").value;
+    const e=document.getElementById("userEmail").value;
+    const p=document.getElementById("userPassword").value;
+    const ph=document.getElementById("userPhone").value;
+    const m=`mutation{ createUser(fullname:"${f}",email:"${e}",password:"${p}",phone:"${ph}"){id fullname}}`;
+    await graphqlFetch(m); loadAllUsers();
+}
+async function updateUser(id){
+    const newName=prompt("New fullname:");
+    const m=`mutation{ updateUser(id:${id},fullname:"${newName}"){id fullname}}`;
+    await graphqlFetch(m); loadAllUsers();
+}
+async function deleteUser(id){
+    const m=`mutation{ deleteUser(id:${id}) }`; await graphqlFetch(m); loadAllUsers();
+}
+
+// ===== Categories =====
+async function loadAllCategories(){
+    const q=`{ allCategories { id name images } }`;
+    const data=await graphqlFetch(q);
+    const tbody=document.querySelector("#categoryTable tbody"); tbody.innerHTML='';
+    const select=document.getElementById("categorySelect"); select.innerHTML='';
+    data.data.allCategories.forEach(c=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${c.id}</td><td>${c.name}</td><td>${c.images}</td>
+        <td><button class="btn btn-warning btn-sm" onclick="updateCategory(${c.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCategory(${c.id})">Delete</button></td>`;
+        tbody.appendChild(tr);
+        let opt=document.createElement("option"); opt.value=c.id; opt.text=c.name; select.add(opt);
+    });
+}
+async function createCategory(){
+    const n=document.getElementById("categoryName").value;
+    const i=document.getElementById("categoryImages").value;
+    const m=`mutation{ createCategory(name:"${n}",images:"${i}"){id name}}`;
+    await graphqlFetch(m); loadAllCategories();
+}
+async function updateCategory(id){
+    const newName=prompt("New category name:");
+    const m=`mutation{ updateCategory(id:${id},name:"${newName}"){id name}}`;
+    await graphqlFetch(m); loadAllCategories();
+}
+async function deleteCategory(id){
+    const m=`mutation{ deleteCategory(id:${id}) }`; await graphqlFetch(m); loadAllCategories();
+}
+
+// Init
+window.onload=()=>{loadAllCategories(); loadAllProducts(); loadAllUsers();};
+</script>
+</body>
+</html>
